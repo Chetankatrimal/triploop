@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+
+{% block title %}{{ trip.title }} — TripLoop{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="hero-bar">
+    <div>
+      <div style="display:flex; gap:0.45rem; align-items:center; flex-wrap:wrap; margin-bottom:0.4rem;">
+        <span class="badge">{{ trip.destination }}</span>
+        <span class="badge badge-stay">{{ trip.get_travel_mode_display }}</span>
+        {% if trip.is_public %}
+          <span class="badge badge-ok">Public</span>
+        {% else %}
+          <span class="badge" style="background:var(--surface-soft); color:var(--ink-muted);">Private</span>
+        {% endif %}
+      </div>
+      <h1 class="hero-title">{{ trip.title }}</h1>
+      <p class="hero-sub">
+        Stay: <strong>{{ trip.hotel_name }}</strong>
+        {% if trip.owner %}
+          &nbsp;·&nbsp; Created by <a href="{% url 'profile' trip.owner.username %}">@{{ trip.owner.username }}</a>
+        {% endif %}
+      </p>
+      {% if trip.description %}
+        <p class="small muted" style="margin-top:0.35rem; max-width:65ch;">{{ trip.description }}</p>
+      {% endif %}
+    </div>
+
+    <div class="action-group" style="margin:0;">
+      {% if user.is_authenticated and trip.owner and not is_owner %}
+        <form method="post" action="{% url 'toggle_follow' trip.owner.username %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.path }}">
+          <button type="submit" class="btn {% if is_following_owner %}btn-ghost{% else %}btn-primary{% endif %} btn-sm">
+            {% if is_following_owner %}Following @{{ trip.owner.username }}{% else %}Follow @{{ trip.owner.username }}{% endif %}
+          </button>
+        </form>
+      {% endif %}
+      {% if user.is_authenticated %}
+        <form method="post" action="{% url 'clone_trip' trip.slug %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-ghost btn-sm">Use / Clone Trip</button>
+        </form>
+      {% endif %}
+      <a href="{% url 'home' %}?clone={{ trip.slug }}" class="btn btn-ghost btn-sm">Open in Planner</a>
+      {% if is_owner %}
+        <form method="post" action="{% url 'toggle_publish_trip' trip.slug %}">
+          {% csrf_token %}
+          <button type="submit" class="btn {% if trip.is_public %}btn-ghost{% else %}btn-primary{% endif %} btn-sm">
+            {% if trip.is_public %}Make Private{% else %}Publish Publicly{% endif %}
+          </button>
+        </form>
+        <form method="post" action="{% url 'delete_trip' trip.slug %}" onsubmit="return confirm('Delete this trip?');">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="planner-grid">
+    <section class="card">
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Loop distance</div>
+          <div class="stat-value">{{ trip.total_km }} km</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Est. travel time</div>
+          <div class="stat-value">{{ trip.total_minutes }} min</div>
+        </div>
+        <div class="stat-box highlight">
+          <div class="stat-label">Saved vs original</div>
+          <div class="stat-value">{% if trip.km_saved > 0 %}{{ trip.km_saved }} km{% else %}Optimal{% endif %}</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Est. fuel</div>
+          <div class="stat-value">₹{{ trip.estimated_fuel_inr }}</div>
+        </div>
+      </div>
+
+      <h2 style="font-size:1.08rem; margin-bottom:0.65rem;">Round-trip cycle chain</h2>
+      <ol class="chain-list">
+        <li class="chain-step">
+          <div class="stop-left">
+            <span class="stop-badge hotel">H</span>
+            <strong>{{ trip.hotel_name }}</strong>
+          </div>
+          <span class="chain-meta">Start</span>
+        </li>
+        {% for s in stops %}
+          <li class="chain-step">
+            <div class="stop-left">
+              <span class="stop-badge">{{ s.optimized_order }}</span>
+              <span>{{ s.name }}</span>
+            </div>
+            <span class="chain-meta">+{{ s.leg_km_from_prev }} km · {{ s.leg_minutes_from_prev }} min</span>
+          </li>
+        {% endfor %}
+        <li class="chain-step">
+          <div class="stop-left">
+            <span class="stop-badge hotel">H</span>
+            <strong>Back to {{ trip.hotel_name }}</strong>
+          </div>
+          <span class="chain-meta">Finish loop</span>
+        </li>
+      </ol>
+
+      <div class="action-group">
+        {% for lnk in gmaps_links %}
+          <a href="{{ lnk.url }}" target="_blank" rel="noopener" class="btn btn-accent">{{ lnk.label }}</a>
+        {% endfor %}
+      </div>
+
+      <div class="action-group">
+        <a href="https://wa.me/?text={{ trip.title|urlencode }}%20-%20{{ share_url|urlencode }}" target="_blank" rel="noopener" class="btn btn-whatsapp btn-sm">Share on WhatsApp</a>
+        <button type="button" class="btn btn-ghost btn-sm" id="copy-link-btn" data-url="{{ share_url }}">Copy Link</button>
+      </div>
+
+      <p class="small muted" style="margin-top:0.85rem;">
+        Views: {{ trip.views_count }} &nbsp;·&nbsp; Clones: {{ trip.clones_count }} &nbsp;·&nbsp; Solver: {{ trip.solver_used }}
+      </p>
+    </section>
+
+    <div class="map-panel">
+      <div class="map-wrap">
+        <div id="detail-map"></div>
+        <div class="map-hint">
+          <span><strong>H</strong> = Stay &nbsp;·&nbsp; <strong>1..{{ stops|length }}</strong> = Optimized stop order</span>
+          <a href="{% url 'explore' %}">Back to Explore</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (function () {
+    const data = {{ map_data_json|safe }};
+    const map = L.map("detail-map");
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(map);
+
+    function pin(label, isHotel) {
+      return L.divIcon({
+        className: "",
+        html: `<div class="tl-pin ${isHotel ? "hotel" : ""}">${label}</div>`,
+        iconSize: isHotel ? [32, 32] : [28, 28],
+        iconAnchor: isHotel ? [16, 16] : [14, 14],
+      });
+    }
+
+    const coords = [[data.hotel.lat, data.hotel.lng]];
+    L.marker([data.hotel.lat, data.hotel.lng], { icon: pin("H", true) })
+      .bindPopup(`<strong>Hotel / Stay</strong><br>${data.hotel.name}`)
+      .addTo(map);
+
+    data.stops.forEach((s) => {
+      coords.push([s.lat, s.lng]);
+      L.marker([s.lat, s.lng], { icon: pin(s.order, false) })
+        .bindPopup(`<strong>${s.order}. ${s.name}</strong><br>+${s.leg_km} km · ${s.leg_min} min`)
+        .addTo(map);
+    });
+    coords.push([data.hotel.lat, data.hotel.lng]);
+
+    L.polyline(coords, { color: "#0f5156", weight: 4, opacity: 0.88, dashArray: "8, 6" }).addTo(map);
+    map.fitBounds(coords, { padding: [44, 44] });
+
+    const copyBtn = document.getElementById("copy-link-btn");
+    if (copyBtn) {
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(copyBtn.dataset.url);
+          copyBtn.textContent = "Copied!";
+          setTimeout(() => (copyBtn.textContent = "Copy Link"), 1800);
+        } catch (e) {
+          prompt("Copy this link:", copyBtn.dataset.url);
+        }
+      });
+    }
+  })();
+</script>
+{% endblock %}

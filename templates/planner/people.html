@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Travelers — TripLoop{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="hero-bar">
+    <div>
+      <h1 class="hero-title">Find travelers</h1>
+      <p class="hero-sub">Search people by username, name, or city, and follow them to see their public trip loops.</p>
+    </div>
+  </div>
+
+  <form method="get" class="filter-bar">
+    <input type="search" name="q" value="{{ query }}" placeholder="Search username, name, or city (e.g., Dharwad)">
+    <button type="submit" class="btn btn-primary">Search</button>
+    {% if query %}
+      <a href="{% url 'people' %}" class="btn btn-ghost">Clear</a>
+    {% endif %}
+  </form>
+
+  {% if users %}
+    <div class="cards-grid">
+      {% for u in users %}
+        <div class="person-card">
+          <div style="display:flex; align-items:center; gap:0.8rem; min-width:0; flex:1;">
+            <span class="avatar">{{ u.username|slice:":1" }}</span>
+            <div class="person-info">
+              <div class="person-name"><a href="{% url 'profile' u.username %}" style="color:var(--ink);">@{{ u.username }}</a></div>
+              <div class="person-sub">
+                {% if u.profile.home_city %}{{ u.profile.home_city }} · {% endif %}
+                {{ u.public_trips_count }} public trip{{ u.public_trips_count|pluralize }} ·
+                {{ u.followers_num }} follower{{ u.followers_num|pluralize }}
+              </div>
+            </div>
+          </div>
+
+          {% if user.is_authenticated and user.id != u.id %}
+            <form method="post" action="{% url 'toggle_follow' u.username %}">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button type="submit" class="btn {% if u.id in following_ids %}btn-ghost{% else %}btn-primary{% endif %} btn-sm">
+                {% if u.id in following_ids %}Unfollow{% else %}Follow{% endif %}
+              </button>
+            </form>
+          {% elif not user.is_authenticated %}
+            <a href="{% url 'login' %}" class="btn btn-ghost btn-sm">Follow</a>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <p>No travelers found matching "{{ query }}".</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

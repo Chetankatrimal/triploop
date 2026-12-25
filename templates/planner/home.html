@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}TripLoop — Build Your Shortest Route Loop{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="hero-bar">
+    <div>
+      <h1 class="hero-title">Stop guessing which place comes first.</h1>
+      <p class="hero-sub">Pick your hotel and the spots you want to visit. TripLoop connects them into the shortest round-trip chain and gives you one-tap Google Maps navigation.</p>
+    </div>
+    <a href="{% url 'explore' %}" class="btn btn-ghost">Browse public trips</a>
+  </div>
+
+  <div class="planner-grid">
+    <!-- Left builder panel -->
+    <div class="builder-panel">
+      <div id="planner-status" style="display:none;"></div>
+
+      <section class="card">
+        <div class="step-heading">
+          <h2><span class="step-num">1</span> Destination &amp; quick spots</h2>
+        </div>
+        <div class="city-tabs" id="city-tabs"></div>
+
+        <p class="small muted" style="margin-bottom:0.35rem;">Suggested stays (one tap):</p>
+        <div class="chip-grid" id="stay-chips" style="margin-bottom:0.8rem;"></div>
+
+        <p class="small muted" style="margin-bottom:0.35rem;">Most-visited spots (tap to add/remove):</p>
+        <div class="chip-grid" id="spot-chips"></div>
+      </section>
+
+      <section class="card">
+        <div class="step-heading">
+          <h2><span class="step-num">2</span> Your hotel / stay</h2>
+        </div>
+        <div class="input-row">
+          <input type="text" id="hotel-search-input" placeholder="Search your hotel or area (e.g., Baga Beach)">
+          <button type="button" id="hotel-search-btn" class="btn btn-ghost btn-sm">Find</button>
+        </div>
+        <div id="hotel-search-results" class="search-results"></div>
+        <div id="selected-stay" class="selected-stay" style="display:none;"></div>
+      </section>
+
+      <section class="card">
+        <div class="step-heading">
+          <h2><span class="step-num">3</span> Places to visit</h2>
+          <span class="small muted" id="stop-count">0 / 20</span>
+        </div>
+        <div class="input-row">
+          <input type="text" id="stop-search-input" placeholder="Add a custom place (e.g., Fort Aguada)">
+          <button type="button" id="stop-search-btn" class="btn btn-ghost btn-sm">Add</button>
+        </div>
+        <div id="stop-search-results" class="search-results"></div>
+        <ul id="stops-list" class="stops-list"></ul>
+      </section>
+
+      <section class="card">
+        <div class="mode-toggle">
+          <button type="button" class="mode-btn active" data-mode="bike">Scooty / Bike</button>
+          <button type="button" class="mode-btn" data-mode="car">Car / Taxi</button>
+        </div>
+        <button type="button" id="optimize-btn" class="btn btn-primary btn-lg btn-block">Build Best Loop</button>
+      </section>
+    </div>
+
+    <!-- Right map + results panel -->
+    <div class="map-panel">
+      <div class="map-wrap">
+        <div class="map-toolbar">
+          <button type="button" id="pin-mode-btn" class="btn btn-ghost btn-sm" style="box-shadow:0 2px 8px rgba(0,0,0,0.14);">Map Click: Add Stop</button>
+          <button type="button" id="gps-btn" class="btn btn-ghost btn-sm" style="box-shadow:0 2px 8px rgba(0,0,0,0.14);">My Location</button>
+        </div>
+        <div id="map"></div>
+        <div class="map-hint">
+          <span><strong>H</strong> = Your Hotel / Stay &nbsp;·&nbsp; <strong>1, 2, 3…</strong> = Visit order</span>
+          <span>Click anywhere on the map to drop a pin</span>
+        </div>
+      </div>
+
+      <section class="card" id="results-card" style="display:none;">
+        <div class="step-heading">
+          <h2 style="font-size:1.15rem;">Optimized Cycle Chain</h2>
+          <span class="badge badge-ok">Ready to go</span>
+        </div>
+
+        <div id="res-warnings"></div>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">Total distance</div>
+            <div class="stat-value" id="res-total-km">--</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Est. travel time</div>
+            <div class="stat-value" id="res-total-min">--</div>
+          </div>
+          <div class="stat-box highlight">
+            <div class="stat-label">Distance saved</div>
+            <div class="stat-value" id="res-saved">--</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Est. fuel</div>
+            <div class="stat-value" id="res-fuel">--</div>
+          </div>
+        </div>
+
+        <p class="small muted" id="res-source-note"></p>
+
+        <ol class="chain-list" id="res-chain-list"></ol>
+
+        <div class="action-group" id="res-gmaps-links"></div>
+        <div class="action-group">
+          <a id="res-whatsapp-btn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp btn-sm">Share on WhatsApp</a>
+        </div>
+
+        <div class="save-box">
+          <h3 style="font-size:0.98rem;">Save &amp; publish this trip</h3>
+          {% if user.is_authenticated %}
+            <div class="field">
+              <label for="save-title">Trip title</label>
+              <input type="text" id="save-title" placeholder="e.g., North Goa Weekend Loop">
+            </div>
+            <div class="field">
+              <label for="save-desc">Short note (optional)</label>
+              <textarea id="save-desc" rows="2" placeholder="Best sunset order, road tips, etc."></textarea>
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="save-public" checked>
+              Publish publicly on Explore so other travelers can use &amp; clone it
+            </label>
+            <button type="button" id="save-trip-btn" class="btn btn-primary">Save Trip</button>
+          {% else %}
+            <p class="small muted">Want to save this loop, get a permanent share link, or publish it for everyone? <a href="{% url 'signup' %}">Create a free account</a> or <a href="{% url 'login' %}">log in</a>.</p>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+  </div>
+
+  {% if recent_public %}
+    <section class="section-block">
+      <div class="section-header">
+        <h2 style="font-family:var(--font-serif); font-size:1.45rem;">Recent public loops</h2>
+        <a href="{% url 'explore' %}" class="small">View all &rarr;</a>
+      </div>
+      <div class="cards-grid">
+        {% for t in recent_public %}
+          <a href="{% url 'trip_detail' t.slug %}" class="trip-card" style="text-decoration:none;">
+            <div style="display:flex; justify-content:space-between; gap:0.5rem;">
+              <span class="badge">{{ t.destination }}</span>
+              <span class="small muted">{{ t.get_travel_mode_display }}</span>
+            </div>
+            <h3 class="trip-card-title">{{ t.title }}</h3>
+            <div class="trip-card-meta">
+              <span>Stay: {{ t.hotel_name }}</span>
+              <span>{{ t.stop_count }} stops</span>
+              <span>{{ t.total_km }} km</span>
+            </div>
+            {% if t.owner %}
+              <div class="small muted">by @{{ t.owner.username }}</div>
+            {% endif %}
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  window.TRIPLOOP_CONFIG = {
+    suggestions: {{ suggestions_json|safe }},
+    preload: {{ preload_trip_json|safe }},
+    cities: {{ cities|safe }},
+    csrfToken: "{{ csrf_token }}",
+    searchUrl: "{% url 'api_search_place' %}",
+    optimizeUrl: "{% url 'api_optimize' %}",
+    saveUrl: "{% url 'api_save_trip' %}"
+  };
+</script>
+<script src="{% static 'js/planner.js' %}"></script>
+{% endblock %}

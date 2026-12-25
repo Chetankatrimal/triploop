@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}My Trips — TripLoop{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="hero-bar">
+    <div>
+      <h1 class="hero-title">My trips</h1>
+      <p class="hero-sub">Your saved route loops and recent public plans from travelers you follow.</p>
+    </div>
+    <a href="{% url 'home' %}" class="btn btn-primary">+ New trip loop</a>
+  </div>
+
+  {% if own_trips %}
+    <div class="cards-grid">
+      {% for t in own_trips %}
+        <div class="trip-card">
+          <div style="display:flex; justify-content:space-between; gap:0.5rem;">
+            <span class="badge">{{ t.destination }}</span>
+            {% if t.is_public %}
+              <span class="badge badge-ok">Public</span>
+            {% else %}
+              <span class="badge" style="background:var(--surface-soft); color:var(--ink-muted);">Private</span>
+            {% endif %}
+          </div>
+          <h2 class="trip-card-title"><a href="{% url 'trip_detail' t.slug %}" style="color:var(--ink);">{{ t.title }}</a></h2>
+          <div class="trip-card-meta">
+            <span>{{ t.stop_count }} stops</span>
+            <span>{{ t.total_km }} km</span>
+            <span>~{{ t.total_minutes }} min</span>
+          </div>
+          <div class="action-group" style="margin-top:auto;">
+            <a href="{% url 'trip_detail' t.slug %}" class="btn btn-ghost btn-sm">Open</a>
+            <form method="post" action="{% url 'toggle_publish_trip' t.slug %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-ghost btn-sm">{% if t.is_public %}Make Private{% else %}Publish{% endif %}</button>
+            </form>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <p>You have not saved any loops yet.</p>
+      <a href="{% url 'home' %}" class="btn btn-primary btn-sm">Plan your first loop</a>
+    </div>
+  {% endif %}
+
+  <section class="section-block">
+    <div class="section-header">
+      <h2 style="font-family:var(--font-serif); font-size:1.45rem;">From travelers you follow</h2>
+      <a href="{% url 'people' %}" class="small">Find travelers &rarr;</a>
+    </div>
+    {% if following_trips %}
+      <div class="cards-grid">
+        {% for t in following_trips %}
+          <a href="{% url 'trip_detail' t.slug %}" class="trip-card" style="text-decoration:none;">
+            <span class="badge">{{ t.destination }}</span>
+            <h3 class="trip-card-title">{{ t.title }}</h3>
+            <div class="trip-card-meta">
+              <span>by @{{ t.owner.username }}</span>
+              <span>{{ t.stop_count }} stops</span>
+              <span>{{ t.total_km }} km</span>
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <p>Follow travelers to see their published routes here.</p>
+        <a href="{% url 'people' %}" class="btn btn-ghost btn-sm">Search travelers</a>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,8 @@
+Django>=5.1,<7.0
+requests>=2.32
+python-dotenv>=1.0
+dj-database-url>=2.2
+ortools>=9.10
+# Uncomment the driver you need for production:
+# psycopg[binary]>=3.2   # For Supabase / PostgreSQL
+# mysqlclient>=2.2       # For MySQL

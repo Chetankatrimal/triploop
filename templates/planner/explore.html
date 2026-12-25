@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Explore Public Trips — TripLoop{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="hero-bar">
+    <div>
+      <h1 class="hero-title">Explore public trip loops</h1>
+      <p class="hero-sub">Reuse a route someone already optimized, or open it in the planner and swap in your own hotel.</p>
+    </div>
+    <a href="{% url 'home' %}" class="btn btn-primary">Plan your own loop</a>
+  </div>
+
+  <form method="get" class="filter-bar">
+    <input type="search" name="q" value="{{ query }}" placeholder="Search title, hotel, or @username">
+    <select name="city">
+      <option value="">All destinations</option>
+      {% for d in destinations %}
+        <option value="{{ d }}" {% if selected_city == d %}selected{% endif %}>{{ d }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-ghost">Filter</button>
+    {% if query or selected_city %}
+      <a href="{% url 'explore' %}" class="btn btn-ghost">Clear</a>
+    {% endif %}
+  </form>
+
+  {% if trips %}
+    <div class="cards-grid">
+      {% for t in trips %}
+        <div class="trip-card">
+          <div style="display:flex; justify-content:space-between; gap:0.5rem;">
+            <span class="badge">{{ t.destination }}</span>
+            <span class="small muted">{{ t.get_travel_mode_display }}</span>
+          </div>
+          <h2 class="trip-card-title"><a href="{% url 'trip_detail' t.slug %}" style="color:var(--ink);">{{ t.title }}</a></h2>
+          <div class="trip-card-meta">
+            <span>Stay: {{ t.hotel_name }}</span>
+            <span>{{ t.stop_count }} stops</span>
+            <span>{{ t.total_km }} km</span>
+          </div>
+          {% if t.km_saved > 0 %}
+            <div class="small" style="color:var(--ok); font-weight:600;">Saves {{ t.km_saved }} km vs manual order</div>
+          {% endif %}
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:auto; padding-top:0.5rem;">
+            {% if t.owner %}
+              <a href="{% url 'profile' t.owner.username %}" class="small muted">@{{ t.owner.username }}</a>
+            {% else %}
+              <span class="small muted">TripLoop</span>
+            {% endif %}
+            <a href="{% url 'trip_detail' t.slug %}" class="btn btn-ghost btn-sm">View loop</a>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <p>No public trips match that search yet.</p>
+      <a href="{% url 'home' %}" class="btn btn-primary btn-sm">Create the first one</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

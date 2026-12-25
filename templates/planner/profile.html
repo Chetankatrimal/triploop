@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}@{{ target_user.username }} — TripLoop{% endblock %}
+
+{% block content %}
+<div class="container">
+  <section class="card" style="display:flex; justify-content:space-between; align-items:flex-start; gap:1.25rem; flex-wrap:wrap;">
+    <div style="display:flex; gap:1rem; align-items:center;">
+      <span class="avatar" style="width:60px; height:60px; font-size:1.4rem;">{{ target_user.username|slice:":1" }}</span>
+      <div>
+        <h1 style="font-family:var(--font-serif); font-size:1.65rem; margin-bottom:0.2rem;">
+          {% if target_user.first_name %}{{ target_user.first_name }} {% endif %}<span class="muted" style="font-family:var(--font-sans); font-size:1rem; font-weight:500;">@{{ target_user.username }}</span>
+        </h1>
+        {% if profile.home_city %}<div class="small muted">{{ profile.home_city }}</div>{% endif %}
+        {% if profile.bio %}<p class="small" style="margin:0.35rem 0 0; max-width:54ch;">{{ profile.bio }}</p>{% endif %}
+        <div class="trip-card-meta" style="margin-top:0.5rem;">
+          <span><strong>{{ followers_count }}</strong> followers</span>
+          <span><strong>{{ following_count }}</strong> following</span>
+          <span><strong>{{ trips|length }}</strong> {% if is_self %}saved{% else %}public{% endif %} trips</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      {% if user.is_authenticated and not is_self %}
+        <form method="post" action="{% url 'toggle_follow' target_user.username %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.path }}">
+          <button type="submit" class="btn {% if is_following %}btn-ghost{% else %}btn-primary{% endif %}">
+            {% if is_following %}Unfollow{% else %}Follow @{{ target_user.username }}{% endif %}
+          </button>
+        </form>
+      {% elif not user.is_authenticated %}
+        <a href="{% url 'login' %}" class="btn btn-primary btn-sm">Log in to follow</a>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if is_self and profile_form %}
+    <section class="card" style="margin-top:1rem;">
+      <h2 style="font-size:1.05rem;">Edit your profile</h2>
+      <form method="post">
+        {% csrf_token %}
+        <div class="field">
+          <label for="id_home_city">Home city</label>
+          {{ profile_form.home_city }}
+        </div>
+        <div class="field">
+          <label for="id_bio">Bio</label>
+          {{ profile_form.bio }}
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Save Profile</button>
+      </form>
+    </section>
+  {% endif %}
+
+  <section class="section-block">
+    <h2 style="font-family:var(--font-serif); font-size:1.4rem; margin-bottom:0.85rem;">
+      {% if is_self %}Your trips{% else %}Published trips by @{{ target_user.username }}{% endif %}
+    </h2>
+    {% if trips %}
+      <div class="cards-grid">
+        {% for t in trips %}
+          <a href="{% url 'trip_detail' t.slug %}" class="trip-card" style="text-decoration:none;">
+            <div style="display:flex; justify-content:space-between; gap:0.5rem;">
+              <span class="badge">{{ t.destination }}</span>
+              {% if t.is_public %}<span class="badge badge-ok">Public</span>{% else %}<span class="badge" style="background:var(--surface-soft); color:var(--ink-muted);">Private</span>{% endif %}
+            </div>
+            <h3 class="trip-card-title">{{ t.title }}</h3>
+            <div class="trip-card-meta">
+              <span>Stay: {{ t.hotel_name }}</span>
+              <span>{{ t.stop_count }} stops</span>
+              <span>{{ t.total_km }} km</span>
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <p>{% if is_self %}You haven't created any trips yet.{% else %}No published trips yet.{% endif %}</p>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

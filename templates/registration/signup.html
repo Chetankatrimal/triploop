@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Sign up — TripLoop{% endblock %}
+
+{% block content %}
+<div class="container">
+  <section class="card auth-card">
+    <h1 style="font-family:var(--font-serif); font-size:1.75rem;">Create your account</h1>
+    <p class="small muted">Save your optimized routes, publish trips publicly, and follow other travelers.</p>
+
+    <form method="post">
+      {% csrf_token %}
+      {% for field in form %}
+        <div class="field">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary btn-block">Sign up</button>
+    </form>
+
+    <p class="small muted" style="margin-top:1rem; text-align:center;">
+      Already have an account? <a href="{% url 'login' %}">Log in</a>
+    </p>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}TripLoop — Shortest Route Loops for Group Trips{% endblock %}</title>
+  <meta name="description" content="Enter your hotel and places to visit. TripLoop connects them into the shortest round-trip cycle chain and exports ready-to-navigate Google Maps links.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav-inner" aria-label="Primary">
+      <a href="{% url 'home' %}" class="brand">
+        <span class="brand-mark">TL</span>
+        <span>TripLoop</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="{% url 'home' %}" class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}">Plan Loop</a>
+        <a href="{% url 'explore' %}" class="nav-link {% if request.resolver_match.url_name == 'explore' %}active{% endif %}">Explore</a>
+        <a href="{% url 'people' %}" class="nav-link {% if request.resolver_match.url_name == 'people' %}active{% endif %}">Travelers</a>
+        {% if user.is_authenticated %}
+          <a href="{% url 'my_trips' %}" class="nav-link {% if request.resolver_match.url_name == 'my_trips' %}active{% endif %}">My Trips</a>
+        {% endif %}
+      </div>
+
+      <div class="nav-actions">
+        {% if user.is_authenticated %}
+          <a href="{% url 'profile' user.username %}" class="btn btn-ghost btn-sm">@{{ user.username }}</a>
+          <form method="post" action="{% url 'logout' %}" style="margin:0;">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-ghost btn-sm">Log out</button>
+          </form>
+        {% else %}
+          <a href="{% url 'login' %}" class="btn btn-ghost btn-sm">Log in</a>
+          <a href="{% url 'signup' %}" class="btn btn-primary btn-sm">Sign up</a>
+        {% endif %}
+      </div>
+    </nav>
+  </header>
+
+  {% if messages %}
+    <div class="messages">
+      {% for message in messages %}
+        <div class="alert {% if message.tags == 'success' %}alert-success{% elif message.tags == 'error' %}alert-error{% else %}alert-warn{% endif %}">
+          {{ message }}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    TripLoop &mdash; Built with Python, Django, Leaflet &amp; Google OR-Tools. Distances shown are road estimates unless an OpenRouteService API key is configured.
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>
